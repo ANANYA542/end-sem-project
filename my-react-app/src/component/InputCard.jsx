@@ -1,12 +1,12 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import PocketBase from "pocketbase";
+import { useAuth } from "../context/AuthContext";
 import "./ChatInput.css";
 
-// Initialize PocketBase client
-const pb = new PocketBase("http://127.0.0.1:8090");
+const API_BASE_URL = "http://localhost:5001/api";
 
 const ChatBot = () => {
+  const { user, token, isAuthenticated } = useAuth();
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState([]);
   const navigate = useNavigate();
@@ -99,26 +99,39 @@ Honest Verdict Tagline:
       setMessages((prevMessages) => [...prevMessages, botMessage]);
 
       // Extract data using regex
-      const parsed = {
-        idea: input,
-        description: text.match(/Description:\s*(.+?)\n/i)?.[1] || "",
-        positives:
+      const ideaData = {
+        Description: text.match(/Description:\s*(.+?)\n/i)?.[1] || "",
+        Positive:
           text.match(/Positives:\s*([\s\S]*?)Negatives:/i)?.[1].trim() || "",
-        negatives:
+        Negative:
           text
             .match(/Negatives:\s*([\s\S]*?)Honest Verdict Tagline:/i)?.[1]
             .trim() || "",
-        verdict: text.match(/Honest Verdict Tagline:\s*"(.+?)"/i)?.[1] || "",
-        user: pb.authStore.model?.id, // current user ID
+        Verdict: text.match(/Honest Verdict Tagline:\s*"(.+?)"/i)?.[1] || "",
       };
 
-      if (!parsed.user) {
+      if (!isAuthenticated()) {
         alert("User not logged in. Please log in to save your idea.");
         return;
       }
 
-      await pb.collection("startup_ideas").create(parsed);
-      console.log("Idea saved to PocketBase:", parsed);
+      // Save idea to database
+      const saveResponse = await fetch(`${API_BASE_URL}/ideas`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify(ideaData),
+      });
+
+      if (!saveResponse.ok) {
+        const error = await saveResponse.json();
+        throw new Error(error.error || 'Failed to save idea');
+      }
+
+      const result = await saveResponse.json();
+      console.log("Idea saved successfully:", result);
     } catch (error) {
       console.error("Error evaluating or saving startup idea:", error);
       alert("Failed to evaluate or save your startup idea.");

@@ -1,17 +1,14 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import "./Home.css";
 import AuthDialog from "./AuthDialog";
-import PocketBase from "pocketbase";
-
-const pb = new PocketBase("http://127.0.0.1:8090");
 
 const Home = () => {
+  const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
   const [isAuthDialogOpen, setIsAuthDialogOpen] = useState(false);
   const [authMode, setAuthMode] = useState("login");
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [userName, setUserName] = useState("");
   const [displayText, setDisplayText] = useState("");
   const [currentIndex, setCurrentIndex] = useState(0);
   const fullText = "EXPLORE A WORLD MADE OF YOUR IDEAS";
@@ -27,25 +24,8 @@ const Home = () => {
     }
   }, [currentIndex]);
 
-  useEffect(() => {
-    // Check if user is logged in
-    const checkAuth = () => {
-      const isAuth = pb.authStore.isValid;
-      setIsLoggedIn(isAuth);
-      if (isAuth) {
-        setUserName(pb.authStore.model?.name || "User");
-      }
-    };
-
-    checkAuth();
-    // Subscribe to auth changes
-    pb.authStore.onChange(checkAuth);
-  }, []);
-
   const handleLogout = () => {
-    pb.authStore.clear();
-    setIsLoggedIn(false);
-    setUserName("");
+    logout();
   };
 
   const handleChatButtonClick = () => {
@@ -95,10 +75,10 @@ const Home = () => {
         </div>
       </div>
       <div className="info">
-        {isLoggedIn ? (
+        {isAuthenticated() ? (
           <div className="user-profile">
             <span className="profile-icon">👤</span>
-            <span className="user-name">{userName}</span>
+            <span className="user-name">{user?.name || "User"}</span>
             <button
               className="auth-button"
               onClick={() => navigate("/dashboard")}
